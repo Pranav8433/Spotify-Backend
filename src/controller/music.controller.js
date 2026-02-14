@@ -1,33 +1,8 @@
-import jwt from "jsonwebtoken";
 import musicModel from "../models/music.model.js";
-import {uploadfile} from "../services/storage.service.js";
+import { uploadfile } from "../services/storage.service.js";
+import albumModel from "../models/album.model.js";
 
-export async function musicController(req, res) {
-  const token = req.cookies.token;
-
-  if (!token) {
-    return res.status(401).json({
-      message: "Unauthorized. Please login again.",
-    });
-  }
-
-  let decoded;
-
-  try {
-    decoded = jwt.verify(token, process.env.JWT_SECRET);
-  } catch (err) {
-    return res.status(401).json({
-      message: "Invalid or expired token",
-    });
-  }
-
-  if (decoded.role !== "artist") {
-    return res.status(403).json({
-      message:
-        "You don't have permission to upload music. Please create an artist account.",
-    });
-  }
-
+export async function createMusic(req, res) {
   const { title } = req.body;
   const file = req.file;
 
@@ -43,7 +18,7 @@ export async function musicController(req, res) {
     const music = await musicModel.create({
       uri: result.url,
       title,
-      artist: decoded.id,
+      artist: req.user.id,
     });
 
     return res.status(201).json({
@@ -56,4 +31,55 @@ export async function musicController(req, res) {
       error: error.message,
     });
   }
+}
+export async function createAlbum(req, res) {
+  const { title, musics } = req.body;
+
+  const album = await albumModel.create({
+    title,
+    musics: musics,
+    artist: req.user.id,
+  });
+
+  res.status(201).json({
+    message: "Album Created successfully",
+    album: { album },
+  });
+}
+
+export async function getAllMusics(req, res) {
+  const getMusics = await musicModel
+    .find()
+    .limit(5)
+    .populate("artist", "username email");
+
+  res.status(200).json({
+    message: "Musics fetched successfully",
+    musics: getMusics,
+  });
+}
+
+export async function getAllAlbum(req, res) {
+  const getalbum = await albumModel
+    .find()
+    .select("title artist")
+    .populate("artist", "username email");
+
+  res.status(200).json({
+    message: "Album Fetched successfull",
+    albums: getalbum,
+  });
+}
+export async function getAlbum(req, res) {
+  const { albumId } = req.params.albumId;
+
+  const getalbum = await albumModel
+    .find(albumId)
+    .populate("artist", "username email")
+    .populate("musics");
+
+  res.status(200).json({
+    message: "Album fetched successfully",
+    data: getalbum,
+  });
 }
